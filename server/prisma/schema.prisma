@@ -1,0 +1,177 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  VIEW_ONLY
+  WRITE
+  ADMIN
+}
+
+enum RelationKind {
+  one_to_one
+  one_to_many
+  many_to_many
+}
+
+enum CascadeRule {
+  restrict
+  cascade
+  set_null
+}
+
+model User {
+  id           String     @id @default(uuid())
+  email        String     @unique
+  passwordHash String
+  displayName  String
+  isActive     Boolean    @default(true)
+  roles        UserRole[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  records      Record[]   @relation("RecordCreator")
+  reports      Report[]   @relation("ReportCreator")
+  templates    Template[] @relation("TemplateCreator")
+}
+
+model UserRole {
+  id     String @id @default(uuid())
+  user   User   @relation(fields: [userId], references: [id])
+  userId String
+  role   Role
+
+  @@unique([userId, role])
+}
+
+model MetaTable {
+  id          String        @id @default(uuid())
+  name        String        @unique
+  label       String
+  description String?
+  isActive    Boolean       @default(true)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  fields      MetaField[]
+  relationsFrom MetaRelation[] @relation("RelationFrom")
+  relationsTo   MetaRelation[] @relation("RelationTo")
+  records     Record[]
+  menus       MetaMenu[]
+  reports     Report[]
+  templates   Template[]
+}
+
+model MetaType {
+  id         String     @id @default(uuid())
+  name       String     @unique
+  baseType   String
+  configJson Json?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  fields     MetaField[]
+}
+
+model MetaField {
+  id            String     @id @default(uuid())
+  table         MetaTable  @relation(fields: [tableId], references: [id])
+  tableId       String
+  name          String
+  label         String
+  type          MetaType   @relation(fields: [typeId], references: [id])
+  typeId        String
+  isRequired    Boolean    @default(false)
+  isUnique      Boolean    @default(false)
+  defaultValue  String?
+  validationJson Json?
+  order         Int        @default(0)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  values        RecordValue[]
+
+  @@unique([tableId, name])
+}
+
+model MetaRelation {
+  id            String        @id @default(uuid())
+  fromTable     MetaTable     @relation("RelationFrom", fields: [fromTableId], references: [id])
+  fromTableId   String
+  toTable       MetaTable     @relation("RelationTo", fields: [toTableId], references: [id])
+  toTableId     String
+  relationKind  RelationKind
+  junctionTableId String?
+  fkFieldFrom   String?
+  fkFieldTo     String?
+  cascadeRule   CascadeRule   @default(restrict)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model MetaMenu {
+  id        String    @id @default(uuid())
+  label     String
+  route     String
+  parentId  String?
+  order     Int       @default(0)
+  table     MetaTable? @relation(fields: [tableId], references: [id])
+  tableId   String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Record {
+  id        String       @id @default(uuid())
+  table     MetaTable    @relation(fields: [tableId], references: [id])
+  tableId   String
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  createdBy User?        @relation("RecordCreator", fields: [createdById], references: [id])
+  createdById String?
+  values    RecordValue[]
+}
+
+model RecordValue {
+  id          String    @id @default(uuid())
+  record      Record    @relation(fields: [recordId], references: [id])
+  recordId    String
+  field       MetaField @relation(fields: [fieldId], references: [id])
+  fieldId     String
+  valueText   String?
+  valueNumber Float?
+  valueBool   Boolean?
+  valueDate   DateTime?
+  valueDatetime DateTime?
+  valueJson   Json?
+
+  @@unique([recordId, fieldId])
+}
+
+model Report {
+  id             String   @id @default(uuid())
+  name           String
+  table          MetaTable @relation(fields: [tableId], references: [id])
+  tableId        String
+  definitionJson Json
+  createdBy      User?    @relation("ReportCreator", fields: [createdById], references: [id])
+  createdById    String?
+  permissionsJson Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Template {
+  id          String   @id @default(uuid())
+  name        String
+  table       MetaTable @relation(fields: [tableId], references: [id])
+  tableId     String
+  layoutJson  Json
+  html        String
+  css         String
+  createdBy   User?    @relation("TemplateCreator", fields: [createdById], references: [id])
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
